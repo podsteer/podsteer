@@ -10,6 +10,10 @@ package macwindow
 // lights to nudge.
 func NudgeTrafficLights(_ float64) {}
 
+// SetTrafficLightZoom does nothing outside macOS — there are no traffic
+// lights to keep aligned with the page zoom.
+func SetTrafficLightZoom(_ float64) {}
+
 // SetKeepRunningWhenHidden does nothing outside macOS, where neither App Nap
 // nor WebKit's hidden-page suspension exists.
 func SetKeepRunningWhenHidden(_ bool) {}

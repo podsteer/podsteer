@@ -277,6 +277,10 @@ describe('what a settings file must never carry', () => {
         'thresholds',
         'updateChecksEnabled',
         'usageWindowMinutes',
+        // Whole steps from 100%. A display preference, the same shape as the
+        // theme: nothing about a cluster, and the thing somebody wants at the
+        // same size on a second machine.
+        'uiZoomLevel',
         'wrapLines',
       ].sort(),
     )

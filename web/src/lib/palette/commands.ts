@@ -106,6 +106,9 @@ export interface CommandHandlers {
   openAbout: () => void
   openOrganise: () => void
   openShortcutSheet: () => void
+  zoomIn: () => void
+  zoomOut: () => void
+  resetZoom: () => void
   refresh: () => void | Promise<void>
   toggleNavigator: () => void
   exportCSV: () => void
@@ -221,6 +224,30 @@ export function buildCommands(context: CommandContext, handlers: CommandHandlers
       group: 'Commands',
       scope: 'global',
       run: handlers.openShortcutSheet,
+    },
+    {
+      id: 'action:zoom-in',
+      title: 'Zoom in',
+      keywords: ['larger', 'bigger', 'scale', 'size', 'magnify'],
+      group: 'Commands',
+      scope: 'global',
+      run: handlers.zoomIn,
+    },
+    {
+      id: 'action:zoom-out',
+      title: 'Zoom out',
+      keywords: ['smaller', 'scale', 'size'],
+      group: 'Commands',
+      scope: 'global',
+      run: handlers.zoomOut,
+    },
+    {
+      id: 'action:zoom-reset',
+      title: 'Reset zoom',
+      keywords: ['100%', 'normal', 'size', 'scale'],
+      group: 'Commands',
+      scope: 'global',
+      run: handlers.resetZoom,
     },
   )
 

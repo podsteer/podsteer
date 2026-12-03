@@ -31,6 +31,8 @@
   import { palette } from '$stores/palette.svelte'
   import { isTypingTarget } from '$lib/shortcuts'
   import { shortcut } from '$stores/shortcuts.svelte'
+  import { setWindowZoom } from '$lib/api/client'
+  import { uiZoomFactor } from '$lib/uiZoom'
 
   /**
    * The shortest time the splash stays up. Initialisation is faster than this
@@ -136,6 +138,9 @@
    * ⌘⇧P / ⌘P opens the command palette — also global, for the same reason:
    * jumping to another kind, cluster or object cannot depend on which tab
    * happens to be in front when the operator reaches for it.
+   * ⌘= / ⌘- / ⌘0 scale the window. Those are handled on the way down, in
+   * onZoomKey, because a terminal or the YAML editor stops the key before a
+   * bubble listener ever sees it — and zoom has to work from inside them.
    */
   function onKeydown(event: KeyboardEvent): void {
     if (shortcut('command-palette').matches(event)) {
@@ -187,6 +192,44 @@
       shortcutSheet.show()
     }
   }
+
+  /**
+   * Scales the window, on the way down.
+   *
+   * Capture rather than bubble: xterm and the YAML editor take the keystroke
+   * at the target and stop it, and a zoom shortcut that only worked when
+   * focus happened to be on the chrome would not be the one VS Code trains.
+   * Stopping it here also keeps a focused topology map from treating ⌘= as
+   * its own zoom.
+   */
+  function onZoomKey(event: KeyboardEvent): void {
+    const zoomIn = shortcut('zoom-in').matches(event)
+    const zoomOut = shortcut('zoom-out').matches(event)
+    const zoomReset = shortcut('zoom-reset').matches(event)
+    if (!zoomIn && !zoomOut && !zoomReset) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    if (zoomIn) preferences.zoomIn()
+    else if (zoomOut) preferences.zoomOut()
+    else preferences.resetUiZoom()
+  }
+
+  /**
+   * Carries the stored zoom out to the webview.
+   *
+   * The level lives in preferences, with the theme. Applying it does not:
+   * page zoom is a property of the window, and only Go can set it. A failure
+   * is logged, not raised — the worst it costs is the window staying at the
+   * size it already is until the next step.
+   */
+  $effect(() => {
+    const factor = uiZoomFactor(preferences.uiZoomLevel)
+    setWindowZoom(factor).catch((cause: unknown) => {
+      console.warn('[podsteer] could not apply window zoom', cause)
+    })
+  })
+
   /**
    * The heartbeat for the tabs that are not in front.
    *
@@ -252,7 +295,7 @@
 
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onkeydowncapture={onZoomKey} />
 
 <div class="flex h-screen flex-col overflow-hidden bg-surface">
   <ClusterTabs />

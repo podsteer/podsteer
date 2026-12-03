@@ -18,6 +18,7 @@
   import { formatAge, formatClockTime } from '$lib/format'
   import { iconForKind } from '$lib/kindIcons'
   import { shortcut } from '$stores/shortcuts.svelte'
+  import { uiZoomPercent } from '$lib/uiZoom'
   import { openURL } from '$lib/api/client'
   import { ExternalLink, Clock, Server, RefreshCw, Keyboard, Lock } from '@lucide/svelte'
   import ShareMenu from './ShareMenu.svelte'
@@ -210,6 +211,20 @@
   {/if}
 
   <div class="ml-auto flex items-center gap-3">
+    <!-- Only while it is not the designed size, the way a browser shows its
+         zoom. Clicking puts it back; the shortcuts do the stepping. -->
+    {#if preferences.uiZoomLevel !== 0}
+      <button
+        type="button"
+        onclick={() => preferences.resetUiZoom()}
+        title="Zoom {uiZoomPercent(preferences.uiZoomLevel)}%. {shortcut('zoom-reset').keys} resets it."
+        aria-label="Zoom {uiZoomPercent(preferences.uiZoomLevel)} percent, reset"
+        class="state-layer cursor-pointer rounded-xs px-1 tabular-nums opacity-70 transition-opacity duration-100 hover:opacity-100"
+      >
+        {uiZoomPercent(preferences.uiZoomLevel)}%
+      </button>
+    {/if}
+
     <!-- The lightest existing place for this: one icon, no dialog to open
          first to find it. The keyboard shortcuts it lists are read from the
          same table ⌘B, ⌘R and the rest are matched against — see
