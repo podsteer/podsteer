@@ -501,6 +501,9 @@
   /** Arrows pan, + and - zoom, 0 fits — for the map with the keyboard alone. */
   function onViewportKey(event: KeyboardEvent): void {
     if (event.target !== viewport) return
+    // Cmd/Ctrl belong to the window: ⌘= / ⌘- / ⌘0 scale the interface, and
+    // a focused map must not swallow them as its own pan and zoom.
+    if (event.metaKey || event.ctrlKey || event.altKey) return
     const step = 60
     if (event.key.startsWith('Arrow')) fitHeld = false
     switch (event.key) {

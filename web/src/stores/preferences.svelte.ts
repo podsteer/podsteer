@@ -2,8 +2,9 @@
  * Durable UI preferences.
  *
  * Everything an operator adjusts about how PodSteer *looks* lives here and
- * survives a restart: the colour theme, page size, which columns are shown and
- * how wide, whether the navigator is collapsed, how often views refresh.
+ * survives a restart: the colour theme, how large the interface is, page size,
+ * which columns are shown and how wide, whether the navigator is collapsed,
+ * how often views refresh.
  *
  * Column settings are keyed by kind, not global. An operator who widens the
  * name column on Pods has said nothing about Ingresses, and applying it there
@@ -32,6 +33,11 @@ import {
 import { normaliseNamespaces } from '$lib/namespaceScope'
 import { kindSetId, cleanKindSetName, MAX_KIND_SETS, type KindSet } from '$lib/kindSets'
 import { readBinding, type Binding } from '$lib/shortcutBinding'
+import {
+  clampUiZoomLevel,
+  DEFAULT_UI_ZOOM_LEVEL,
+  readUiZoomLevel,
+} from '$lib/uiZoom'
 import { customColumnId, normaliseSpecs, type CustomColumnSpec } from '$lib/customColumns'
 import { EDGE_COLUMNS, type EdgeColumn } from '$lib/fixedColumns'
 import {
@@ -518,6 +524,14 @@ interface PersistedShape {
    * ever got the new System default, so the old key is ignored.
    */
   themePreference: ThemePreference
+  /**
+   * How many steps the window is zoomed from the size it was designed at.
+   *
+   * Zero is 100%. The webview applies it — see SystemAPI.SetWindowZoom — and
+   * this only remembers the step, the same way themePreference remembers a
+   * choice the stylesheet then paints.
+   */
+  uiZoomLevel: number
   pageSize: PageSize
   refreshIntervalMs: number
   autoRefresh: boolean
@@ -778,6 +792,7 @@ const DEFAULTS: PersistedShape = {
   // System, so PodSteer matches the desktop it was launched from rather than
   // asserting a preference nobody expressed.
   themePreference: 'system',
+  uiZoomLevel: DEFAULT_UI_ZOOM_LEVEL,
   pageSize: 25,
   refreshIntervalMs: 10_000,
   autoRefresh: true,
@@ -875,6 +890,8 @@ const DEFAULTS: PersistedShape = {
  */
 export interface ExportedPreferences {
   themePreference: ThemePreference
+  /** Whole steps from 100%. A display preference, never an object name. */
+  uiZoomLevel: number
   pageSize: PageSize
   refreshIntervalMs: number
   autoRefresh: boolean
@@ -941,6 +958,9 @@ export interface ExportedPreferences {
 class Preferences {
   /** What the operator chose: a scheme, or to follow the OS. */
   themePreference = $state<ThemePreference>(DEFAULTS.themePreference)
+
+  /** Whole steps from the designed size. See uiZoomLevel on the shape. */
+  uiZoomLevel = $state<number>(DEFAULTS.uiZoomLevel)
 
   /** The OS's current scheme, kept in step with it while the app runs. */
   #systemTheme = $state<Theme>(systemTheme())
@@ -1168,6 +1188,35 @@ class Preferences {
   setTheme = (preference: ThemePreference): void => {
     this.themePreference = preference
     this.#applyTheme()
+    this.#save()
+  }
+
+  /** One step larger. A level already at the top stays there. */
+  zoomIn = (): void => {
+    this.setUiZoomLevel(this.uiZoomLevel + 1)
+  }
+
+  /** One step smaller. A level already at the bottom stays there. */
+  zoomOut = (): void => {
+    this.setUiZoomLevel(this.uiZoomLevel - 1)
+  }
+
+  /** Back to the size the interface was designed at. */
+  resetUiZoom = (): void => {
+    this.setUiZoomLevel(DEFAULT_UI_ZOOM_LEVEL)
+  }
+
+  /**
+   * Stores a zoom level.
+   *
+   * Rounded onto a whole step and clamped. A stored value that is not a whole
+   * level in range is refused on load instead — see readUiZoomLevel — so a
+   * hand edit cannot land somewhere the keyboard cannot get back from.
+   */
+  setUiZoomLevel = (level: number): void => {
+    const next = clampUiZoomLevel(level)
+    if (next === this.uiZoomLevel) return
+    this.uiZoomLevel = next
     this.#save()
   }
 
@@ -1977,6 +2026,7 @@ class Preferences {
    */
   exportable = (): ExportedPreferences => ({
     themePreference: this.themePreference,
+    uiZoomLevel: this.uiZoomLevel,
     pageSize: this.pageSize,
     refreshIntervalMs: this.refreshIntervalMs,
     autoRefresh: this.autoRefresh,
@@ -2028,6 +2078,7 @@ class Preferences {
    */
   applyExported = (next: ExportedPreferences): void => {
     this.themePreference = next.themePreference
+    this.uiZoomLevel = next.uiZoomLevel
     this.pageSize = next.pageSize
     this.refreshIntervalMs = next.refreshIntervalMs
     this.autoRefresh = next.autoRefresh
@@ -2090,6 +2141,8 @@ class Preferences {
       ) {
         this.themePreference = stored.themePreference
       }
+      const uiZoomLevel = readUiZoomLevel(stored.uiZoomLevel)
+      if (uiZoomLevel !== undefined) this.uiZoomLevel = uiZoomLevel
       if (stored.pageSize && (PAGE_SIZES as readonly number[]).includes(stored.pageSize)) {
         this.pageSize = stored.pageSize
       }
@@ -2361,6 +2414,7 @@ class Preferences {
     try {
       const payload: PersistedShape = {
         themePreference: this.themePreference,
+        uiZoomLevel: this.uiZoomLevel,
         pageSize: this.pageSize,
         detailWidthFraction: this.detailWidthFraction,
         detailLabelFraction: this.detailLabelFraction,
@@ -2471,6 +2525,7 @@ function plainCopy<T>(value: T): T {
  */
 export const EXPORTED_PREFERENCE_FIELDS = [
   'themePreference',
+  'uiZoomLevel',
   'pageSize',
   'refreshIntervalMs',
   'autoRefresh',
@@ -2630,6 +2685,7 @@ const PREFERENCE_READERS: {
   [K in keyof ExportedPreferences]: (raw: unknown) => ExportedPreferences[K] | undefined
 } = {
   themePreference: asOneOf(THEME_PREFERENCES),
+  uiZoomLevel: readUiZoomLevel,
   pageSize: asOneOf(PAGE_SIZES),
   refreshIntervalMs: asNumberIn(0, Number.MAX_SAFE_INTEGER),
   autoRefresh: asBoolean,
@@ -2818,6 +2874,7 @@ export function mergeExportedPreferences(
 /** How each field is named and counted in a review. */
 const PREFERENCE_LABELS: Record<keyof ExportedPreferences, { label: string; unit?: string }> = {
   themePreference: { label: 'Theme' },
+  uiZoomLevel: { label: 'Zoom' },
   pageSize: { label: 'Rows per page' },
   refreshIntervalMs: { label: 'Refresh interval (ms)' },
   autoRefresh: { label: 'Auto refresh' },

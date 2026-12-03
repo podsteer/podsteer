@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   preferences,
@@ -23,6 +23,7 @@ import {
 } from './preferences.svelte'
 import { LAST_APPLIED_ANNOTATION, type CustomColumnSpec } from '$lib/customColumns'
 import { MAX_SAVED_VIEWS } from '$lib/savedViews'
+import { MAX_UI_ZOOM_LEVEL, MIN_UI_ZOOM_LEVEL } from '$lib/uiZoom'
 
 const STORAGE_KEY = 'podsteer.preferences.v1'
 
@@ -879,5 +880,49 @@ describe('keep refreshing while the window is hidden', () => {
 
     const { preferences: reloaded } = await reimportPreferences()
     expect(reloaded.backgroundRefreshEnabled).toBe(true)
+  })
+})
+
+describe('window zoom', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage())
+    preferences.resetUiZoom()
+  })
+
+  afterEach(() => {
+    preferences.resetUiZoom()
+  })
+
+  it('starts at the designed size and steps by one', () => {
+    expect(preferences.uiZoomLevel).toBe(0)
+    preferences.zoomIn()
+    preferences.zoomIn()
+    expect(preferences.uiZoomLevel).toBe(2)
+    preferences.zoomOut()
+    expect(preferences.uiZoomLevel).toBe(1)
+    preferences.resetUiZoom()
+    expect(preferences.uiZoomLevel).toBe(0)
+  })
+
+  it('stops at the ends of the range', () => {
+    preferences.setUiZoomLevel(MAX_UI_ZOOM_LEVEL)
+    preferences.zoomIn()
+    expect(preferences.uiZoomLevel).toBe(MAX_UI_ZOOM_LEVEL)
+    preferences.setUiZoomLevel(MIN_UI_ZOOM_LEVEL)
+    preferences.zoomOut()
+    expect(preferences.uiZoomLevel).toBe(MIN_UI_ZOOM_LEVEL)
+  })
+
+  it('remembers the level across a restart, and ignores one that is not a level', async () => {
+    preferences.setUiZoomLevel(2)
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(stored.uiZoomLevel).toBe(2)
+
+    const { preferences: reloaded } = await reimportPreferences()
+    expect(reloaded.uiZoomLevel).toBe(2)
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, uiZoomLevel: 1.5 }))
+    const { preferences: refused } = await reimportPreferences()
+    expect(refused.uiZoomLevel).toBe(0)
   })
 })

@@ -46,14 +46,16 @@ import (
 )
 
 // trafficLightVerticalNudge shifts macOS's traffic lights so they sit
-// centred in this app's own tab bar (ClusterTabs.svelte), rather than where
-// AppKit puts them by default for a standard, shorter title bar.
+// centred in this app's own tab bar (ClusterTabs.svelte) at 100% zoom,
+// rather than where AppKit puts them by default for a standard, shorter
+// title bar.
 //
 // This is a live-tuned constant, not a derived one — see
 // macwindow.NudgeTrafficLights for why there is no formula that gets there
-// from the tab bar's height alone. If the tab bar's height changes, or this
-// still looks off on a given macOS version, adjust this number and rebuild;
-// there is nothing else to change.
+// from the tab bar's height alone. Page zoom scales this position with the
+// tab bar (macwindow.SetTrafficLightZoom); it is not retuned per zoom. If
+// the tab bar's height changes, or the lights still look off at 100% on a
+// given macOS version, adjust this number and rebuild.
 const trafficLightVerticalNudge = 6.0
 
 // Main starts PodSteer and terminates the process on failure.
@@ -218,6 +220,11 @@ func run() error {
 	// it is constructed before the use cases that publish through it.
 	desktop := wailsadapter.NewApp(logger, cfg.Kubernetes.RequestTimeout)
 	desktop.SetBackgroundRunner(macwindow.SetKeepRunningWhenHidden)
+	// Installed before the window exists, like the background runner: the
+	// frontend applies a stored zoom as it boots, which can land before the
+	// traffic lights have been captured. The scaler holds that factor until
+	// NudgeTrafficLights captures the unscaled frames. No-op outside macOS.
+	desktop.SetTrafficLightScaler(macwindow.SetTrafficLightZoom)
 
 	// --- Application (use cases) -----------------------------------------
 	//

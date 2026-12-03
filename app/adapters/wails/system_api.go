@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -99,6 +100,43 @@ func NewSystemAPI(name, version string, app *App, logger *slog.Logger) (*SystemA
 func (s *SystemAPI) SetBackgroundRefresh(enabled bool) {
 	s.app.setBackgroundRunning(enabled)
 	s.logger.Debug("background refresh", slog.Bool("enabled", enabled))
+}
+
+// windowZoomMin and windowZoomMax match the frontend's levels: 1.2 to the
+// power of the level, from −16 to 8. −16 is about 5%, past VS Code's own
+// floor of −8, so the layout can keep shrinking on a large display. The
+// frontend owns the level and sends the factor; this only refuses one that
+// could not have come from it.
+var (
+	windowZoomMin = math.Pow(1.2, -16)
+	windowZoomMax = math.Pow(1.2, 8)
+)
+
+// SetWindowZoom scales the window's content.
+//
+// The level itself lives with the other display preferences. This carries it
+// out, on startup and on every change, the same way SetBackgroundRefresh
+// carries out its own. A factor outside the range is refused rather than
+// clamped: the webview raises on a non-positive zoom, and a huge one is not
+// a size the shortcuts can step back from in any reasonable number of presses.
+func (s *SystemAPI) SetWindowZoom(factor float64) error {
+	// A hair of slack, so a factor computed with the same formula in
+	// JavaScript is not refused over a rounding difference.
+	const slack = 1e-6
+	if math.IsNaN(factor) || math.IsInf(factor, 0) || factor < windowZoomMin-slack || factor > windowZoomMax+slack {
+		return fmt.Errorf("wails: window zoom %v is outside %.3f–%.3f", factor, windowZoomMin, windowZoomMax)
+	}
+
+	if err := s.app.setWindowZoom(factor); err != nil {
+		s.logger.Debug("window zoom not applied", slog.Float64("factor", factor), slog.String("error", err.Error()))
+		return err
+	}
+	// Only once the webview has actually zoomed. Moving the traffic lights
+	// after a refused or failed zoom would leave them on a different scale
+	// from the tab bar they are meant to sit in.
+	s.app.scaleTrafficLightsTo(factor)
+	s.logger.Debug("window zoom", slog.Float64("factor", factor))
+	return nil
 }
 
 // Info returns the running application's identity.

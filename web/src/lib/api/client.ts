@@ -171,6 +171,7 @@ import {
   ReadTextFile as bindReadTextFile,
   SaveTextFile as bindSaveTextFile,
   SetBackgroundRefresh as bindSetBackgroundRefresh,
+  SetWindowZoom as bindSetWindowZoom,
 } from '$bindings/systemapi'
 import {
   Cancel as bindCancelFileCopy,
@@ -1631,6 +1632,16 @@ export function appInfo(): Promise<AppInfo> {
  */
 export function setBackgroundRefresh(enabled: boolean): Promise<void> {
   return call(() => bindSetBackgroundRefresh(enabled))
+}
+
+/**
+ * Scales the window's content. 1 is 100%.
+ *
+ * The level is a display preference; this only carries the factor out to the
+ * webview. See SystemAPI.SetWindowZoom.
+ */
+export function setWindowZoom(factor: number): Promise<void> {
+  return call(() => bindSetWindowZoom(factor))
 }
 
 /** Returns the version and platform facts a bug report needs. */

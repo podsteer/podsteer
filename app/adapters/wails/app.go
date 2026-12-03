@@ -2,6 +2,7 @@ package wails
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -61,6 +62,15 @@ type App struct {
 	// Nil means the platform has none, and SystemAPI.SetBackgroundRefresh
 	// does nothing.
 	keepRunning func(enabled bool)
+	// scaleTrafficLights keeps the macOS traffic lights on the zoomed tab
+	// bar, set by the composition root (SetTrafficLightScaler). Nil means
+	// the platform has none, and SetWindowZoom does not try.
+	scaleTrafficLights func(factor float64)
+	// webviewZoom, when set, stands in for scaling the real webview. The
+	// composition root leaves it nil. Tests set it so a zoom can be accepted
+	// without a window on screen: SetWindowZoom only moves the traffic
+	// lights after the webview has accepted the factor.
+	webviewZoom func(factor float64) error
 }
 
 // Compile-time proof that App can publish domain events.
@@ -98,6 +108,26 @@ func (a *App) setBackgroundRunning(enabled bool) {
 	a.mu.RUnlock()
 	if keepRunning != nil {
 		keepRunning(enabled)
+	}
+}
+
+// SetTrafficLightScaler installs the platform's way of keeping the macOS
+// traffic lights aligned with page zoom — macwindow.SetTrafficLightZoom on
+// macOS. A function rather than an import: adapters never import each other.
+func (a *App) SetTrafficLightScaler(scale func(factor float64)) {
+	a.mu.Lock()
+	a.scaleTrafficLights = scale
+	a.mu.Unlock()
+}
+
+// scaleTrafficLightsTo tells the installed scaler the webview's new zoom, if
+// there is one.
+func (a *App) scaleTrafficLightsTo(factor float64) {
+	a.mu.RLock()
+	scale := a.scaleTrafficLights
+	a.mu.RUnlock()
+	if scale != nil {
+		scale(factor)
 	}
 }
 
@@ -278,6 +308,37 @@ func (a *App) RaiseWindow() {
 	window.UnMinimise()
 	window.Show()
 	window.Focus()
+}
+
+// setWindowZoom scales the one window's content.
+//
+// Page zoom, not a CSS transform: the webview reflows layout the way a
+// browser does, so 100vh, fixed dialogs and hit testing stay in agreement.
+// Wails' own ZoomIn stops at 100% and steps by 5%, which is not this.
+//
+// An error when the application or the window is not there yet. The frontend
+// applies the stored level as it boots, and that call can land in the gap
+// before the window exists; the next change tries again.
+func (a *App) setWindowZoom(factor float64) error {
+	a.mu.RLock()
+	zoom := a.webviewZoom
+	a.mu.RUnlock()
+	if zoom != nil {
+		return zoom(factor)
+	}
+
+	app, ok := a.wailsApp()
+	if !ok {
+		return errors.New("wails: application is not running")
+	}
+
+	window, ok := app.Window.Get(MainWindowName)
+	if !ok {
+		return errors.New("wails: main window is not open")
+	}
+
+	window.SetZoom(factor)
+	return nil
 }
 
 // runtimeContext returns the application-lifetime context, and whether it is

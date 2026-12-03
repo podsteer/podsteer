@@ -88,6 +88,30 @@ describe('the accelerator matcher', () => {
     expect(palette.matches(keydown({ key: 'p' }))).toBe(false)
   })
 
+  it('zooms the window the way VS Code does, and leaves tab switching alone', () => {
+    const zoomIn = shortcut('zoom-in')
+    const zoomOut = shortcut('zoom-out')
+    const zoomReset = shortcut('zoom-reset')
+
+    expect(zoomIn.matches(keydown({ key: '=', metaKey: true }))).toBe(true)
+    expect(zoomIn.matches(keydown({ key: '+', metaKey: true, shiftKey: true }))).toBe(true)
+    expect(zoomIn.matches(keydown({ key: '+', ctrlKey: true }))).toBe(true)
+    expect(zoomIn.matches(keydown({ key: '=' }))).toBe(false)
+
+    expect(zoomOut.matches(keydown({ key: '-', metaKey: true }))).toBe(true)
+    expect(zoomOut.matches(keydown({ key: '-', ctrlKey: true }))).toBe(true)
+    expect(zoomOut.matches(keydown({ key: '-' }))).toBe(false)
+
+    expect(zoomReset.matches(keydown({ key: '0', metaKey: true }))).toBe(true)
+    expect(zoomReset.matches(keydown({ key: '0', ctrlKey: true }))).toBe(true)
+    expect(shortcut('switch-tab').matches(keydown({ key: '0', metaKey: true }))).toBe(false)
+
+    // What the sheet shows. Tests run off a Mac, so the label is Ctrl.
+    expect(zoomIn.keys).toBe('Ctrl+= or Ctrl++')
+    expect(zoomOut.keys).toBe('Ctrl+-')
+    expect(zoomReset.keys).toBe('Ctrl+0')
+  })
+
   it('recognises every digit 1 through 9 for switching tabs', () => {
     const switchTab = shortcut('switch-tab')
     for (const digit of '123456789') {

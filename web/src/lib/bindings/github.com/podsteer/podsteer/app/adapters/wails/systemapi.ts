@@ -146,3 +146,16 @@ export function SaveTextFile(suggestedName: string, content: string): $Cancellab
 export function SetBackgroundRefresh(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(108488333, enabled);
 }
+
+/**
+ * SetWindowZoom scales the window's content.
+ * 
+ * The level itself lives with the other display preferences. This carries it
+ * out, on startup and on every change, the same way SetBackgroundRefresh
+ * carries out its own. A factor outside the range is refused rather than
+ * clamped: the webview raises on a non-positive zoom, and a huge one is not
+ * a size the shortcuts can step back from in any reasonable number of presses.
+ */
+export function SetWindowZoom(factor: number): $CancellablePromise<void> {
+    return $Call.ByID(490581561, factor);
+}

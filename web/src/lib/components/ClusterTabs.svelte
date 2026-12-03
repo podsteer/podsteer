@@ -30,13 +30,14 @@
   the space instead of leaving it blank — sitting in the exact column the
   sidebar's text sits in below it, rather than an arbitrary one.
 
-  The traffic lights' vertical position is native AppKit chrome fixed by
+  The traffic lights are native AppKit chrome fixed by
   `application.MacTitleBarHiddenInset` — nothing in this file's CSS can move
   them, and Wails still exposes no supported API for it in v3 (see
-  wailsapp/wails#4227). The fix is repositioning the NSWindow's standard window
-  buttons from native Go/Cgo code, which `app/adapters/macwindow` does; the
-  offset it applies is `trafficLightVerticalNudge` in `app/cmd/main.go`, and it
-  is tuned against the height this bar renders at.
+  wailsapp/wails#4227). `app/adapters/macwindow` repositions the NSWindow's
+  standard window buttons and scales them with the window's page zoom, so
+  this padding — itself scaled by that same zoom — keeps clearing them. The
+  zoom-1 offset is `trafficLightVerticalNudge` in `app/cmd/main.go`, tuned
+  against the height this bar renders at.
 -->
 <script lang="ts">
   import { isMac } from '$lib/platform'

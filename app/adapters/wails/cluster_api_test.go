@@ -104,7 +104,10 @@ func TestOneCancelLeavesTheOtherAttemptsAlone(t *testing.T) {
 	}
 
 	select {
-	case <-stopped:
+	case err := <-stopped:
+		if err == nil {
+			t.Fatal("Connect() returned nil after being cancelled")
+		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the cancelled attempt did not return")
 	}

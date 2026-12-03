@@ -69,6 +69,7 @@
     SAMPLING_INTERVALS,
   } from '$stores/history.svelte'
   import { shortcut } from '$stores/shortcuts.svelte'
+  import { MAX_UI_ZOOM_LEVEL, MIN_UI_ZOOM_LEVEL, uiZoomPercent } from '$lib/uiZoom'
   import { updates } from '$stores/updates.svelte'
   import { notifications } from '$stores/notifications.svelte'
   import Button from './Button.svelte'
@@ -556,6 +557,58 @@
                   Currently {preferences.resolvedTheme}.
                 </p>
               {/if}
+            </div>
+
+            <div class="border-t border-outline-variant pt-5">
+              <h3 class="text-title-medium text-on-surface">Zoom</h3>
+              <p class="mt-0.5 text-body-medium text-on-surface-variant">
+                Scales the whole window, one step of 20% at a time. 100% is the size it was
+                designed at.
+                {shortcut('zoom-in').keys} larger, {shortcut('zoom-out').keys} smaller,
+                {shortcut('zoom-reset').keys} back to 100%.
+              </p>
+
+              <div class="mt-3 flex items-center gap-2" role="group" aria-label="Zoom">
+                <button
+                  type="button"
+                  onclick={() => preferences.zoomOut()}
+                  disabled={preferences.uiZoomLevel <= MIN_UI_ZOOM_LEVEL}
+                  aria-label="Zoom out"
+                  title={shortcut('zoom-out').keys}
+                  class="state-layer h-9 min-w-12 rounded-xs border border-outline px-3 text-label-large
+                         text-on-surface-variant transition-colors duration-150 ease-standard
+                         disabled:pointer-events-none disabled:opacity-40"
+                >
+                  −
+                </button>
+                <span class="min-w-14 text-center text-label-large text-on-surface tabular-nums">
+                  {uiZoomPercent(preferences.uiZoomLevel)}%
+                </span>
+                <button
+                  type="button"
+                  onclick={() => preferences.zoomIn()}
+                  disabled={preferences.uiZoomLevel >= MAX_UI_ZOOM_LEVEL}
+                  aria-label="Zoom in"
+                  title={shortcut('zoom-in').keys}
+                  class="state-layer h-9 min-w-12 rounded-xs border border-outline px-3 text-label-large
+                         text-on-surface-variant transition-colors duration-150 ease-standard
+                         disabled:pointer-events-none disabled:opacity-40"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onclick={() => preferences.resetUiZoom()}
+                  disabled={preferences.uiZoomLevel === 0}
+                  aria-label="Reset zoom"
+                  title={shortcut('zoom-reset').keys}
+                  class="state-layer h-9 rounded-xs border border-outline px-3 text-label-large
+                         text-on-surface-variant transition-colors duration-150 ease-standard
+                         disabled:pointer-events-none disabled:opacity-40"
+                >
+                  100%
+                </button>
+              </div>
             </div>
 
             <div class="border-t border-outline-variant pt-5">

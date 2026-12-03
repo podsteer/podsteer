@@ -200,6 +200,32 @@ export const SHORTCUT_DEFAULTS: ShortcutDefault[] = [
     binding: accelKey(','),
   },
   {
+    id: 'zoom-in',
+    description: 'Make the interface larger',
+    scope: 'global',
+    // ⌘= is the unshifted key. ⌘+ is the same key with Shift, and the
+    // numeric keypad's plus: both arrive as "+" and both are how VS Code
+    // zooms in. An operator who rebinds this gets only the key they pick.
+    binding: accelKey('='),
+    alternate: accelKey('+'),
+    alternateKeys: isMac ? '⌘= or ⌘+' : 'Ctrl+= or Ctrl++',
+  },
+  {
+    id: 'zoom-out',
+    description: 'Make the interface smaller',
+    scope: 'global',
+    // The hyphen key and the numeric keypad's minus both arrive as "-".
+    binding: accelKey('-'),
+  },
+  {
+    id: 'zoom-reset',
+    description: 'Reset the interface to its normal size',
+    scope: 'global',
+    // ⌘0 is free: switching tabs takes ⌘1–9. The numeric keypad's 0 arrives
+    // as the same key, which is the one VS Code binds for this.
+    binding: accelKey('0'),
+  },
+  {
     id: 'shortcut-sheet',
     description: 'Show this list of keyboard shortcuts',
     scope: 'global',
