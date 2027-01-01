@@ -115,7 +115,7 @@ jobs:
         run: go test -tags ${{ env.LINUX_TAGS }} -race -count=1 ./...
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: v2.13.1
           # The linter type-checks, so it needs the same backend tag the build
